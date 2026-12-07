@@ -6,8 +6,10 @@ import html
 import regex # Для проверки наличия корневых тегов
 try:
     from bs4 import BeautifulSoup, NavigableString
+    from bs4.element import PreformattedString
 except ImportError:
     BeautifulSoup = None
+    PreformattedString = None
 from etpgrf.comutil import parse_and_validate_mode, parse_and_validate_langs
 from etpgrf.hyphenation import Hyphenator
 from etpgrf.unbreakables import Unbreakables
@@ -197,8 +199,12 @@ class Typographer:
 
             protected_tags = self._hide_protected_tags(soup)
 
-            text_nodes = [node for node in soup.descendants if isinstance(node, NavigableString)]
-            
+            # Комментарии, CDATA, DOCTYPE и т.п. (подклассы PreformattedString) - не текст,
+            # их нельзя типографировать, иначе они теряют тип и портятся при выводе.
+            text_nodes = [node for node in soup.descendants
+                          if isinstance(node, NavigableString)
+                          and not isinstance(node, PreformattedString)]
+
             super_string = ""
             for node in text_nodes:
                 node_text = node.string or ""

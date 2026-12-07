@@ -222,3 +222,23 @@ def test_typographer_html_structure_preservation(input_html, expected_html):
         assert '<p>Текст</p>' in actual_html
     else:
         assert actual_html == expected_html
+
+
+import pytest
+
+
+@pytest.mark.parametrize("comment", [
+    '<!-- а в этом - "q" и в тексте -->',
+    '<!--- а в этом и в тексте -->',
+])
+def test_html_comments_untouched(comment):
+    """
+    Проверяет, что содержимое HTML-комментариев не типографируется
+    (комментарий остается комментарием), а текст вокруг обрабатывается.
+    """
+    typo = Typographer(langs='ru', process_html=True, mode='unicode')
+    result = typo.process(f'<p>В доме и в лесу</p>{comment}')
+    # Комментарий должен сохраниться без изменений
+    assert comment in result
+    # Текст вне комментария обработан (неразрывный пробел после "В")
+    assert 'В\u00a0' in result
