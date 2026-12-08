@@ -242,3 +242,52 @@ def test_html_comments_untouched(comment):
     assert comment in result
     # Текст вне комментария обработан (неразрывный пробел после "В")
     assert 'В\u00a0' in result
+
+
+@pytest.mark.parametrize("src, expected", [
+    # Комментарий в самом начале фрагмента (lxml выносит его перед <html>)
+    ("<!-- c --><p>В доме</p>", "<!-- c --><p>В&nbsp;доме</p>"),
+    # Несколько комментариев в начале
+    ("<!-- a --><!-- b -->текст", "<!-- a --><!-- b -->текст"),
+    # Комментарий в конце
+    ("<p>а</p><!-- c -->", "<p>а</p><!-- c -->"),
+])
+def test_html_comments_not_removed(src, expected):
+    """Комментарии не должны пропадать из результата в HTML-режиме."""
+    typo = Typographer(langs='ru', mode='mixed', process_html=True)
+    assert typo.process(src) == expected
+
+
+@pytest.mark.parametrize("sanitizer", [None, False, 'none', 'etp'])
+@pytest.mark.parametrize("mode", ['unicode', 'mixed', 'mnemonic'])
+@pytest.mark.parametrize("hanging", [None, 'left'])
+@pytest.mark.parametrize("src", [
+    "<!-- пример --><p>тест<!-- пример --></p>",
+    "<p>В <!-- c -->доме<!--- d ---> и лесу</p>",
+    "<!-- a --><!-- b --><p>x</p><!-- c -->",
+    "<div><!-- в начале --><p>а</p><!-- в конце --></div>",
+])
+def test_html_comments_all_modes(src, mode, hanging, sanitizer):
+    """Комментарии сохраняются как комментарии во всех режимах, включая sanitizer='etp'."""
+    typo = Typographer(langs='ru', mode=mode, process_html=True,
+                       hanging_punctuation=hanging, sanitizer=sanitizer)
+    result = typo.process(src)
+    import re
+    # Список комментариев (в исходном порядке) не должен измениться
+    assert re.findall(r'<!--.*?-->', result) == re.findall(r'<!--.*?-->', src)
+    # Текст комментария не должен просочиться в видимый текст
+    assert re.sub(r'<!--.*?-->', '', result).count('пример') == 0
+
+
+@pytest.mark.parametrize("src", [
+    "<!-- пример --><p>тест<!-- пример --></p>",
+    "<p>В <!-- c -->доме<!--- d ---> и лесу</p>",
+])
+@pytest.mark.parametrize("sanitizer", ['html', SANITIZE_ALL_HTML])
+def test_html_comments_removed_by_full_sanitize(src, sanitizer):
+    """При полной очистке HTML (sanitizer='html') комментарии и их текст удаляются."""
+    typo = Typographer(langs='ru', mode='unicode', process_html=True, sanitizer=sanitizer)
+    result = typo.process(src)
+    assert '<!--' not in result
+    assert 'пример' not in result
+    assert ' c ' not in result and ' d ' not in result

@@ -3,6 +3,7 @@
 
 import logging
 from bs4 import BeautifulSoup
+from bs4.element import PreformattedString
 from .config import (SANITIZE_ALL_HTML, SANITIZE_ETPGRF, SANITIZE_NONE,
                      PROTECTED_HTML_TAGS,
                      HANGING_PUNCTUATION_SYMBOLS_CLASSES_FLAT,
@@ -90,6 +91,10 @@ class SanitizerProcessor:
         :param soup: Объект BeautifulSoup для обработки.
         """
         for element in soup.find_all(string=True):
+            # Комментарии, CDATA и DOCTYPE - не текст: replace_with(str) превратил бы
+            # их в обычный текст (комментарий "теряет" разметку и виден на странице).
+            if isinstance(element, PreformattedString):
+                continue
             if isinstance(element, str):
                 new_string = self._strip_banned_chars_from_string(element)
                 element.replace_with(new_string)

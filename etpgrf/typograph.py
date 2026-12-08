@@ -231,7 +231,15 @@ class Typographer:
                 processed_html = str(soup)
             else:
                 if soup.body:
-                    processed_html = soup.body.decode_contents()
+                    # lxml выносит комментарии, стоящие в начале фрагмента, перед <html>
+                    # (на уровень документа). Без них комментарий пропадает из результата.
+                    leading = ""
+                    for child in soup.contents:
+                        if child is soup.html:
+                            break
+                        if isinstance(child, PreformattedString):
+                            leading += str(child.output_ready())
+                    processed_html = leading + soup.body.decode_contents()
                 else:
                     processed_html = str(soup)
             
